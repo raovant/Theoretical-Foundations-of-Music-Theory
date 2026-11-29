@@ -23,7 +23,7 @@ var COMP_CSS=`
 html{scroll-behavior:smooth;color-scheme:light}
 body{font-family:var(--f-body);background:var(--paper);color:var(--ink);font-size:calc(14.5px * var(--reader-scale,1));line-height:2.05;-webkit-font-smoothing:antialiased}
 ::selection{background:var(--accent);color:var(--paper)}
-a{color:var(--accent)}
+a{color:var(--accent);text-decoration:none}
 .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
 .fanum{font-family:var(--f-fa)}
 .page{max-width:var(--measure);margin:0 auto;padding:56px 28px 40px}
@@ -763,6 +763,7 @@ function dlCopy(){
   toast('نسخه کپی دانلود شد ⬇');
 }
 
+var chordScript=document.createElement('script');chordScript.src='chord-diagrams.js';document.body.appendChild(chordScript);
 STATUS='JS فعال ✓';
 }catch(err){showErr('بارگذاری: '+(err.message||err));}
 })();
