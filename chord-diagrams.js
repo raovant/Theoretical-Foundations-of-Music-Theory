@@ -122,18 +122,18 @@
   var pcs = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
   function pitch(name) { var n = pcs[name[0].toUpperCase()]; for (var i = 1; i < name.length; i++) n += name[i] === '#' || name[i] === '♯' ? 1 : -1; return (n + 24) % 12; }
   function parse(symbol) {
-    var match = /^([A-G](?:#|b|♯|♭)?)(maj|min|m|dim|aug|sus2|sus4)?(6|7|9|11|13)?(?:\/([A-G](?:#|b|♯|♭)?))?$/.exec(symbol);
+    var match = /^([A-G](?:#|b|♯|♭)?)(mM|maj|min|m|dim|aug|sus2|sus4)?(6|7|9|11|13)?([♭b]5)?(?:\/([A-G](?:#|b|♯|♭)?))?$/.exec(symbol);
     if (!match) return null;
     var root = pitch(match[1]), quality = match[2] || '', extension = match[3], intervals;
     if (quality === 'dim') intervals = [0,3,6];
     else if (quality === 'aug') intervals = [0,4,8];
     else if (quality === 'sus2') intervals = [0,2,7];
     else if (quality === 'sus4') intervals = [0,5,7];
-    else intervals = [0,quality === 'm' || quality === 'min' ? 3 : 4,7];
+    else intervals = [0,quality === 'm' || quality === 'min' || quality === 'mM' ? 3 : 4,match[4] ? 6 : 7];
     if (extension === '6') intervals.push(9);
-    else if (extension) { intervals.push(quality === 'maj' ? 11 : quality === 'dim' ? 9 : 10); if (+extension >= 9) intervals.push(2); if (+extension >= 11) intervals.push(5); if (+extension >= 13) intervals.push(9); }
+    else if (extension) { intervals.push(quality === 'maj' || quality === 'mM' ? 11 : quality === 'dim' ? 9 : 10); if (+extension >= 9) intervals.push(2); if (+extension >= 11) intervals.push(5); if (+extension >= 13) intervals.push(9); }
     var notes = intervals.map(function (interval) { return (root + interval) % 12; });
-    return {root:root,bass:match[4] ? pitch(match[4]) : root,notes:notes};
+    return {root:root,bass:match[5] ? pitch(match[5]) : root,notes:notes};
   }
   function guitar(chord) {
     var strings = [40,45,50,55,59,64], best = null, bestScore = Infinity;
@@ -182,32 +182,60 @@
   }
   var dialog = document.createElement('dialog'); dialog.className = 'chord-dialog'; dialog.setAttribute('aria-label','دیاگرام آکورد'); document.body.appendChild(dialog);
   dialog.addEventListener('click', function (event) { var bounds = dialog.getBoundingClientRect(); if (event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) dialog.close(); });
-  dialog.addEventListener('cancel', function (event) { event.preventDefault(); });
   function openChord(symbol) {
     var chord = parse(symbol); if (!chord) return;
     var fingering = guitar(chord);
-    dialog.innerHTML = '<h2 dir="ltr"></h2><p>پیانو؛ نت باس پایین‌ترین نت است.</p>'+piano(chord)+'<p>تبلچر گیتار؛ کوک استاندارد، × یعنی سیم نواخته نمی‌شود.</p>'+(fingering?tablature(fingering):'<p>برای این آکورد، چیدمان کامل و قابل‌اجرایی در محدودهٔ نمایش پیدا نشد.</p>');
+    dialog.innerHTML = '<button type="button" aria-label="بستن">بستن</button><h2 dir="ltr"></h2><p>پیانو؛ نت باس پایین‌ترین نت است.</p>'+piano(chord)+'<p>تبلچر گیتار؛ کوک استاندارد، × یعنی سیم نواخته نمی‌شود.</p>'+(fingering?tablature(fingering):'<p>برای این آکورد، چیدمان کامل و قابل‌اجرایی در محدودهٔ نمایش پیدا نشد.</p>');
+    dialog.querySelector('button').addEventListener('click', function () { dialog.close(); });
     dialog.querySelector('h2').textContent = symbol; dialog.showModal();
   }
-  var symbolPattern = /\b[A-G](?:#|b|♯|♭)?(?:maj|min|m|dim|aug|sus2|sus4)?(?:6|7|9|11|13)?(?:\/[A-G](?:#|b|♯|♭)?)?/g;
+  if (/lesson-10\.html$/i.test(location.pathname)) {
+    var persianNotes = {'دو':'C','ر':'D','می':'E','فا':'F','سل':'G','لا':'A','سی':'B'};
+    var persianPattern = /(^|[^آ-ی‌])(دو|ر|می|فا|سل|لا|سی)(?:\s+(دیز|بمل))?\s+(ماژور(?:\s+هفتم)?|مینور(?:\s+هفتم)?|هفتم|هفت|نیمه‌کاسته(?:\s+هفتم)?|کاسته(?:\s+هفتم)?)(?![آ-ی‌])/g;
+    var persianWalker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT), persianNodes = [], persianNode;
+    while ((persianNode = persianWalker.nextNode())) persianNodes.push(persianNode);
+    persianNodes.forEach(function (node) {
+      var parent = node.parentElement, text = node.nodeValue;
+      if (!parent || parent.closest('nav,script,style,.chord-trigger') || !parent.closest('p,li,td,h3,.example,.seq')) return;
+      var matches = Array.from(text.matchAll(persianPattern));
+      if (!matches.length) return;
+      var fragment = document.createDocumentFragment(), cursor = 0;
+      matches.forEach(function (match) {
+        var start = match.index + match[1].length, label = match[0].slice(match[1].length), quality = match[4];
+        var suffix = quality.indexOf('ماژور') === 0 ? (quality.indexOf('هفتم') >= 0 ? 'maj7' : '') : quality.indexOf('مینور') === 0 ? (quality.indexOf('هفتم') >= 0 ? 'm7' : 'm') : quality.indexOf('نیمه‌کاسته') === 0 ? 'm7♭5' : quality.indexOf('کاسته') === 0 ? (quality.indexOf('هفتم') >= 0 ? 'dim7' : 'dim') : '7';
+        var symbol = persianNotes[match[2]] + (match[3] === 'دیز' ? '#' : match[3] === 'بمل' ? '♭' : '') + suffix;
+        fragment.appendChild(document.createTextNode(text.slice(cursor,start)));
+        var trigger = document.createElement('span'); trigger.className = 'chord-trigger'; trigger.dir = 'rtl'; trigger.setAttribute('role','button'); trigger.setAttribute('tabindex','0'); trigger.setAttribute('aria-label','نمایش دیاگرام آکورد ' + label); trigger.dataset.chord = symbol; trigger.textContent = label; fragment.appendChild(trigger);
+        cursor = start + label.length;
+      });
+      fragment.appendChild(document.createTextNode(text.slice(cursor))); node.replaceWith(fragment);
+    });
+  }
+  var symbolPattern = /\b[A-G](?:#|b|♯|♭)?(?:mM|maj|min|m|dim|aug|sus2|sus4)?(?:6|7|9|11|13)?(?:[♭b]5)?(?:\/[A-G](?:#|b|♯|♭)?)?/g;
   var textWalker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT), nodes = [], textNode;
   while ((textNode = textWalker.nextNode())) nodes.push(textNode);
   nodes.forEach(function (textNode) {
     var parent = textNode.parentElement, text = textNode.nodeValue;
-    if (!parent || parent.closest('.chord-trigger,script,style,nav,.note .tag,.qa') || !/[A-G]/.test(text)) return;
+    if (!parent || parent.closest('.chord-trigger,script,style,nav,.note .tag' + (/lesson-10\.html$/i.test(location.pathname) ? '' : ',.qa')) || !/[A-G]/.test(text)) return;
+    if (/lesson-10\.html$/i.test(location.pathname) && parent.closest('.example') && /^\s*[A-G](?:[#♯♭b])?(?:\s*[-–]\s*[A-G](?:[#♯♭b])?){2,}\s*$/.test(text)) return;
     var context = parent.closest('p,li,td,.seq,.example,h3'); if (!context) return;
     var whole = context.textContent, progression = /[→]/.test(whole) && (/(?:آکورد|inversion|root|[A-G](?:m|maj|\/)\b)/i.test(whole) || !!context.closest('.midi-card'));
     var chordContext = /آکورد|chord/i.test(whole) && !/نت|گام|scale/i.test(whole);
     var matches = Array.from(text.matchAll(symbolPattern)).filter(function (match) {
       var symbol = match[0], after = text.slice(match.index + symbol.length), before = text.slice(0,match.index);
       if (!parse(symbol) || /^[A-Za-z0-9]/.test(after) || /[A-Za-z0-9]/.test(before.slice(-1))) return false;
+      if (/lesson-10\.html$/i.test(location.pathname) && (/از\s*$/.test(before) && /^\s*در آکورد/.test(after) || whole.indexOf('از ' + symbol + ' در آکورد') !== -1)) return false;
       if (symbol === 'F' && parent.closest('#s6') && /به\s*$/.test(before) && /^\s*\(\s*F\s*[-–]\s*A\s*[-–]\s*C\s*\)/.test(after) && /آکورد\s+C/.test(whole)) return true;
       if (parent.closest('#s6') && (symbol === 'C' || symbol === 'F') && (/در حرکت از\s*$/.test(before) && /^\s*به\s*F/.test(after) || /در حرکت از\s*C\s*به\s*$/.test(before) || /آکوردهای\s*$/.test(before) && /^\s*و\s*F/.test(after) || /آکوردهای\s*C\s*و\s*$/.test(before))) return true;
       if (/حالت\s*$/.test(before) && /^\s*[:：]/.test(after)) return false;
       if (/&/.test(before.slice(-1)) || /^&/.test(after)) return false;
       if (/^\s*(?:major|minor|ماژور|مینور)/i.test(after) && /گام|scale/i.test(before.slice(-24))) return false;
       if (/^\s*[-–]\s*[A-G]\s*[-–]\s*[A-G]/.test(after) && !/→/.test(whole) && !/پیشرفت آکوردی آن را استخراج/.test(whole)) return false;
-      if (/گام|scale/i.test(before.slice(-25))) return false;
+      if (/گام|scale/i.test(before.slice(-25)) && !/آکورد\s*$/.test(before)) return false;
+      if (/lesson-10\.html$/i.test(location.pathname)) {
+        if (/(?:maj|min|mM|dim|aug|sus|m|[679])/.test(symbol)) return true;
+        if (/آکورد(?:های)?\s*$/.test(before) || /→/.test(whole) || /^\s*[A-G](?:#|b|♯|♭)?\s*$/.test(whole) && context.matches('td')) return true;
+      }
       return progression || chordContext || /آکورد\s*$/.test(before) || /\//.test(symbol) || (/(?:maj|dim|aug|sus|m|[679])/.test(symbol) && /آکورد|chord|→/i.test(whole));
     });
     if (!matches.length) return;
@@ -217,4 +245,7 @@
   });
   sheet.addEventListener('click', function (event) { var target=event.target.closest('.chord-trigger'); if (!target || document.body.classList.contains('editing')) return; event.preventDefault(); event.stopPropagation(); openChord(target.dataset.chord); });
   sheet.addEventListener('keydown', function (event) { var target=event.target.closest('.chord-trigger'); if (target && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); openChord(target.dataset.chord); } });
+  function downloadCard(card) { var link = document.createElement('a'); link.href = card.dataset.midi; link.download = ''; document.body.appendChild(link); link.click(); link.remove(); }
+  sheet.addEventListener('click', function (event) { var card = event.target.closest('.midi-download-card'); if (card && !document.body.classList.contains('editing')) downloadCard(card); });
+  sheet.addEventListener('keydown', function (event) { var card = event.target.closest('.midi-download-card'); if (card && event.target === card && (event.key === 'Enter' || event.key === ' ') && !document.body.classList.contains('editing')) { event.preventDefault(); downloadCard(card); } });
 })();
