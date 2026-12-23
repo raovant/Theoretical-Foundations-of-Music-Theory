@@ -79,6 +79,7 @@ u{text-underline-offset:3px}
 .int-type p{font-size:.88rem;color:var(--ink-2);line-height:2}
 .features{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:24px 0}
 .feature{border:1px solid var(--rule);border-radius:14px;background:var(--card);padding:20px}
+.midi-icon-card{position:relative}.midi-icon-card h3{padding-left:2.75rem}.midi-download-link{position:absolute;top:.85rem;left:.85rem;display:inline-flex;align-items:center;justify-content:center;width:2.4rem;height:2.4rem;border:1px solid currentColor;border-radius:.5rem;color:var(--accent);text-decoration:none}.midi-download-link:hover{background:rgba(160,45,30,.08)}.midi-download-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .midi-card{display:block;color:inherit;text-decoration:none;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease,background-color .18s ease}.midi-card:hover,.midi-card:focus-visible{transform:translateY(-4px);border-color:var(--accent);background:var(--accent-bg);box-shadow:0 8px 22px rgba(34,29,23,.12);outline:none}.midi-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}@media (prefers-reduced-motion:reduce){.midi-card{transition:none}}
 .feature h3{font-family:var(--f-disp);font-weight:700;font-size:1rem;margin-bottom:8px;color:var(--accent)}
 .feature p{font-size:.88rem;color:var(--ink-2);line-height:2;margin-bottom:8px}
@@ -301,7 +302,7 @@ body{background-color:var(--canvas);background-image:radial-gradient(rgba(116,91
 function injectStyle(id,css){var el=document.getElementById(id);if(!el){el=document.createElement('style');el.id=id;document.head.appendChild(el);}el.textContent=css;}
 injectStyle('inj-fonts',FONT_CSS);
 injectStyle('inj-css',COMP_CSS);
-document.addEventListener('click',function(event){if(document.body.classList.contains('editing') && event.target.closest('.midi-card'))event.preventDefault();},true);
+document.addEventListener('click',function(event){if(document.body.classList.contains('editing') && event.target.closest('.midi-card, .midi-download-link'))event.preventDefault();},true);
 /* Fit the document title after fonts and whenever the page or reader size changes. */
 (function(){var title=document.querySelector('.page header h1');if(!title)return; function fit(){title.style.fontSize='';title.style.whiteSpace='nowrap'; var size=parseFloat(getComputedStyle(title).fontSize), width=title.clientWidth; if(title.scrollWidth>width)title.style.fontSize=Math.max(8,Math.floor(size*width/title.scrollWidth*0.98))+'px';} fit();window.addEventListener('resize',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);})();
 
